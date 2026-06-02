@@ -56,7 +56,6 @@
                 aria-checked="true"
               >
                 Technical Pen
-                <small>Sharp, crisp strokes with polished anti-aliasing</small>
               </button>
               <button
                 class="brush-button"
@@ -66,7 +65,6 @@
                 aria-checked="false"
               >
                 Sketching Pencil
-                <small>Graphite grain with textured opacity build-up</small>
               </button>
               <button
                 class="brush-button"
@@ -76,7 +74,6 @@
                 aria-checked="false"
               >
                 Airbrush
-                <small>Soft radial fading for atmospheric glow</small>
               </button>
               <button
                 class="brush-button"
@@ -86,9 +83,6 @@
                 aria-checked="false"
               >
                 Fill Tool
-                <small
-                  >Drag a color onto the canvas to flood fill an area</small
-                >
               </button>
               <button
                 class="brush-button"
@@ -98,7 +92,24 @@
                 aria-checked="false"
               >
                 Eraser
-                <small>Remove content with a soft erasure brush</small>
+              </button>
+              <button
+                class="brush-button"
+                data-brush="hair"
+                type="button"
+                role="radio"
+                aria-checked="false"
+              >
+                Hair Brush
+              </button>
+              <button
+                class="brush-button"
+                data-brush="blend"
+                type="button"
+                role="radio"
+                aria-checked="false"
+              >
+                Blend Brush
               </button>
             </div>
 
@@ -113,7 +124,6 @@
                   aria-checked="false"
                 >
                   Circle / Oval
-                  <small>Click and drag to draw an ellipse outline</small>
                 </button>
                 <button
                   class="brush-button"
@@ -123,7 +133,6 @@
                   aria-checked="false"
                 >
                   Square / Rectangle
-                  <small>Click and drag to draw a rectangle outline</small>
                 </button>
                 <button
                   class="brush-button"
@@ -133,7 +142,6 @@
                   aria-checked="false"
                 >
                   Line
-                  <small>Click and drag to draw a straight line</small>
                 </button>
               </div>
             </div>
@@ -166,6 +174,44 @@
                 Brush Color <strong id="colorValue">#000000</strong>
               </label>
               <input id="colorPicker" type="color" value="#000000" />
+            </div>
+            <div class="slider-row" id="hairDensityRow" style="display: none">
+              <label for="hairFrequencyRange"
+                >Hair Density <strong id="hairFrequencyValue">7</strong></label
+              >
+              <input
+                id="hairFrequencyRange"
+                type="range"
+                min="1"
+                max="20"
+                value="7"
+              />
+            </div>
+            <div class="slider-row" id="hairThicknessRow" style="display: none">
+              <label for="hairThicknessRange"
+                >Hair Thickness
+                <strong id="hairThicknessValue">2</strong></label
+              >
+              <input
+                id="hairThicknessRange"
+                type="range"
+                min="1"
+                max="10"
+                value="2"
+              />
+            </div>
+            <div class="slider-row" id="blendStrengthRow" style="display: none">
+              <label for="blendStrengthRange"
+                >Blend Strength
+                <strong id="blendStrengthValue">50</strong>%</label
+              >
+              <input
+                id="blendStrengthRange"
+                type="range"
+                min="1"
+                max="100"
+                value="50"
+              />
             </div>
             <div class="color-palette" aria-label="Preset brush colors">
               <button
@@ -283,25 +329,104 @@
       </div>
     </footer>
 
-    <div id="studioNameModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 9999; align-items: center; justify-content: center;">
-      <div style="background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); max-width: 400px; width: 90%;">
-        <h2 id="studioNameModalTitle" style="margin-top: 0; color: #333;">Enter Animation Name</h2>
-        <input id="studioNameInput" type="text" placeholder="Enter animation name" style="width: 100%; padding: 10px; font-size: 16px; border: 2px solid #ddd; border-radius: 4px; box-sizing: border-box; margin-bottom: 15px;">
-        <div style="display: flex; gap: 10px; justify-content: flex-end;">
-          <button id="studioNameCancel" type="button" style="padding: 8px 16px; background: #ddd; border: none; border-radius: 4px; cursor: pointer; font-size: 14px;">Cancel</button>
-          <button id="studioNameConfirm" type="button" style="padding: 8px 16px; background: #7a5cff; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 14px;">Confirm</button>
+    <div
+      id="studioNameModal"
+      style="
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.5);
+        z-index: 9999;
+        align-items: center;
+        justify-content: center;
+      "
+    >
+      <div
+        style="
+          background: white;
+          padding: 30px;
+          border-radius: 8px;
+          box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+          max-width: 400px;
+          width: 90%;
+        "
+      >
+        <h2 id="studioNameModalTitle" style="margin-top: 0; color: #333">
+          Enter Animation Name
+        </h2>
+        <input
+          id="studioNameInput"
+          type="text"
+          placeholder="Enter animation name"
+          style="
+            width: 100%;
+            padding: 10px;
+            font-size: 16px;
+            border: 2px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+            margin-bottom: 15px;
+          "
+        />
+        <div style="display: flex; gap: 10px; justify-content: flex-end">
+          <button
+            id="studioNameCancel"
+            type="button"
+            style="
+              padding: 8px 16px;
+              background: #ddd;
+              border: none;
+              border-radius: 4px;
+              cursor: pointer;
+              font-size: 14px;
+            "
+          >
+            Cancel
+          </button>
+          <button
+            id="studioNameConfirm"
+            type="button"
+            style="
+              padding: 8px 16px;
+              background: #7a5cff;
+              color: white;
+              border: none;
+              border-radius: 4px;
+              cursor: pointer;
+              font-size: 14px;
+            "
+          >
+            Confirm
+          </button>
         </div>
       </div>
     </div>
 
-    <div id="saveSuccessModal" class="app-modal" style="display: none" aria-live="polite">
+    <div
+      id="saveSuccessModal"
+      class="app-modal"
+      style="display: none"
+      aria-live="polite"
+    >
       <div class="app-modal-card">
-        <button id="saveSuccessClose" class="app-modal-close" type="button" aria-label="Close save dialog">×</button>
+        <button
+          id="saveSuccessClose"
+          class="app-modal-close"
+          type="button"
+          aria-label="Close save dialog"
+        >
+          ×
+        </button>
         <h2>Saved to Gallery</h2>
         <p>Your animation was saved successfully.</p>
         <div class="app-modal-actions">
           <button id="saveSuccessStay" type="button">Keep Editing</button>
-          <button id="saveSuccessHome" type="button" class="primary">Home</button>
+          <button id="saveSuccessHome" type="button" class="primary">
+            Home
+          </button>
         </div>
       </div>
     </div>

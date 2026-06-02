@@ -9,6 +9,9 @@ const onionToggle = document.getElementById('onionToggle'), onionOpacityRange = 
 const mudFrequencyRange = document.getElementById('mudFrequencyRange'), mudFrequencyLabel = document.getElementById('mudFrequencyValue');
 const hairThicknessRange = document.getElementById('hairThicknessRange'), hairThicknessLabel = document.getElementById('hairThicknessValue');
 const hairFrequencyRange = document.getElementById('hairFrequencyRange'), hairFrequencyLabel = document.getElementById('hairFrequencyValue');
+const blendStrengthRange = document.getElementById('blendStrengthRange'), blendStrengthLabel = document.getElementById('blendStrengthValue');
+const hairDensityRow = document.getElementById('hairDensityRow'), hairThicknessRow = document.getElementById('hairThicknessRow');
+const blendStrengthRow = document.getElementById('blendStrengthRow');
 const brushButtons = document.querySelectorAll('.brush-button');
 const swatches = document.querySelectorAll('.color-swatch');
 const homeBtn = document.getElementById('homeBtn');
@@ -21,6 +24,7 @@ if (devicePixelRatio === undefined || devicePixelRatio === null) devicePixelRati
 let studioNameModalCallback = null, studioNameModalData = null;
 let brushMode = 'technical', brushSize = 28, brushOpacity = 0.92, brushColor = '#000000';
 let mudSplashFrequency = 6, hairThickness = 2, hairFrequency = 7;
+let blendStrength = 0.5;
 let smearColor = null;
 let onionOpacity = ONION_OPACITY_DEFAULT, onionEnabled = true;
 let timeline = [], activeFrame = 0, playing = false;
@@ -140,6 +144,12 @@ function bindEvents() {
     hairFrequencyRange.addEventListener('input', function(e) {
       hairFrequency = clamp(Number(e.target.value) || 1, 1, 20);
       setText(hairFrequencyLabel, hairFrequency);
+    });
+  }
+  if (blendStrengthRange) {
+    blendStrengthRange.addEventListener('input', function(e) {
+      blendStrength = clamp(Number(e.target.value) || 50, 1, 100) / 100;
+      if (blendStrengthLabel) blendStrengthLabel.textContent = Math.round(blendStrength * 100);
     });
   }
   frameDeck.addEventListener('click', onFrameDeckClick);
@@ -286,6 +296,10 @@ function onBrushSelect(e) {
     btn.classList.toggle('active', active);
     btn.setAttribute('aria-checked', active ? 'true' : 'false');
   }
+  // Show/hide brush-specific controls
+  if (hairDensityRow) hairDensityRow.style.display = brushMode === 'hair' ? 'flex' : 'none';
+  if (hairThicknessRow) hairThicknessRow.style.display = brushMode === 'hair' ? 'flex' : 'none';
+  if (blendStrengthRow) blendStrengthRow.style.display = brushMode === 'blend' ? 'flex' : 'none';
 }
 function setColor(hex) {
   brushColor = hex;
@@ -565,29 +579,7 @@ function drawDot(point, isDown) {
     return;
   }
   if (brushMode === 'hair') {
-    var tapStrands = clamp(hairFrequency, 1, 20);
-    var tapWidth = Math.max(0.4, hairThickness * 0.45);
-    var tapLength = brushSize * 0.7;
-    var tapSpread = Math.max(1, brushSize * 0.35);
-    ctx.save();
-    ctx.strokeStyle = brushColor;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    for (var h = 0; h < tapStrands; h++) {
-      var offset = tapStrands === 1 ? 0 : ((h / (tapStrands - 1)) - 0.5) * 2 * tapSpread;
-      var jitter = (Math.random() - 0.5) * Math.max(0.6, brushSize * 0.08);
-      var sx = point.x + offset + jitter;
-      var sy = point.y - tapLength * 0.5;
-      var ex = point.x + offset + jitter;
-      var ey = point.y + tapLength * 0.5;
-      ctx.globalAlpha = brushOpacity * (0.22 + Math.random() * 0.45);
-      ctx.lineWidth = tapWidth * (0.85 + Math.random() * 0.3);
-      ctx.beginPath();
-      ctx.moveTo(sx, sy);
-      ctx.lineTo(ex, ey);
-      ctx.stroke();
-    }
-    ctx.restore();
+    // Hair only draws when dragging, not on single clicks
     return;
   }
   if (brushMode === 'smear') {
@@ -598,6 +590,10 @@ function drawDot(point, isDown) {
     smearColor = mixedCarry;
     return;
   }
+  if (brushMode === 'blend') {
+    // Blend mode does not paint on single clicks - only on drag
+    return;
+  }
   ctx.save();
   ctx.globalAlpha = brushOpacity;
   ctx.fillStyle = brushColor;
@@ -605,6 +601,73 @@ function drawDot(point, isDown) {
   ctx.arc(point.x, point.y, brushSize * 0.5, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
+}
+function applySmearEffect(centerPoint, dragDirection) {
+  var radius = Math.max(2, Math.floor(brushSize * 0.5));
+  var dragDistance = Math.sqrt(dragDirection.x * dragDirection.x + dragDirection.y * dragDirection.y);
+  if (dragDistance < 0.1) return;
+  
+  // Normalize drag direction
+  var dragX = dragDirection.x / dragDistance;
+  var dragY = dragDirection.y / dragDistance;
+  
+  // Sample distance is proportional to blend strength and drag distance
+  var sampleDist = dragDistance * blendStrength;
+  
+  // Get the area around the brush
+  var left = clamp(Math.floor(centerPoint.x - radius), 0, BASE_WIDTH - 1);
+  var right = clamp(Math.floor(centerPoint.x + radius), 0, BASE_WIDTH - 1);
+  var top = clamp(Math.floor(centerPoint.y - radius), 0, BASE_HEIGHT - 1);
+  var bottom = clamp(Math.floor(centerPoint.y + radius), 0, BASE_HEIGHT - 1);
+  
+  var width = right - left + 1;
+  var height = bottom - top + 1;
+  if (width <= 0 || height <= 0) return;
+  
+  var imageData = ctx.getImageData(left, top, width, height);
+  var data = imageData.data;
+  var newData = new Uint8ClampedArray(data);
+  
+  for (var y = 0; y < height; y++) {
+    for (var x = 0; x < width; x++) {
+      var idx = (y * width + x) * 4;
+      var alpha = data[idx + 3];
+      
+      // Only process pixels that have content
+      if (alpha < 10) continue;
+      
+      var px = x + left;
+      var py = y + top;
+      var dx = px - centerPoint.x;
+      var dy = py - centerPoint.y;
+      var dist = Math.sqrt(dx * dx + dy * dy);
+      
+      // Only process pixels within brush radius
+      if (dist > radius) continue;
+      
+      // Falloff from center
+      var falloff = 1 - (dist / radius);
+      var strength = falloff * blendStrength;
+      
+      // Sample from backwards along drag direction
+      var sampleX = clamp(Math.floor(px - dragX * sampleDist * strength), 0, BASE_WIDTH - 1);
+      var sampleY = clamp(Math.floor(py - dragY * sampleDist * strength), 0, BASE_HEIGHT - 1);
+      
+      // Get the sampled pixel from canvas
+      var srcData = ctx.getImageData(sampleX, sampleY, 1, 1).data;
+      
+      // Only spread if the sampled pixel has content
+      if (srcData[3] > 10) {
+        newData[idx] = Math.round(srcData[0] * strength + data[idx] * (1 - strength));
+        newData[idx + 1] = Math.round(srcData[1] * strength + data[idx + 1] * (1 - strength));
+        newData[idx + 2] = Math.round(srcData[2] * strength + data[idx + 2] * (1 - strength));
+        newData[idx + 3] = Math.max(data[idx + 3], srcData[3]);
+      }
+    }
+  }
+  
+  imageData.data.set(newData);
+  ctx.putImageData(imageData, left, top);
 }
 function drawLine(start, end) {
   if (brushMode === 'smear') {
@@ -621,6 +684,19 @@ function drawLine(start, end) {
       applySmearBlend(point, gradColor, brushOpacity * 0.38);
     }
     smearColor = endColor;
+    return;
+  }
+  if (brushMode === 'blend') {
+    var blendDx = end.x - start.x;
+    var blendDy = end.y - start.y;
+    var blendDist = Math.sqrt(blendDx * blendDx + blendDy * blendDy);
+    var blendSpacing = Math.max(brushSize * 0.5, 4);
+    var blendSteps = Math.max(1, Math.ceil(blendDist / blendSpacing));
+    for (var bs = 0; bs <= blendSteps; bs++) {
+      var bt = bs / blendSteps;
+      var blendPoint = { x: start.x + blendDx * bt, y: start.y + blendDy * bt };
+      applySmearEffect(blendPoint, { x: blendDx, y: blendDy });
+    }
     return;
   }
   if (brushMode === 'mudsplash') {
